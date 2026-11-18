@@ -1,0 +1,60 @@
+from app.config import VALID_PRIORITIES
+
+from datetime import datetime, timezone
+
+class TaskValidationError(ValueError):
+    pass
+
+
+def validate_title(title: str) -> str:
+    if not isinstance(title, str):
+        raise TaskValidationError("Title must be a string.")
+
+    title = title.strip()
+
+    if not title:
+        raise TaskValidationError("Title cannot be empty.")
+
+    if len(title) > 255:
+        raise TaskValidationError("Title cannot exceed 255 characters.")
+
+    return title
+
+
+def validate_description(description: str) -> str:
+    if not isinstance(description, str):
+        raise TaskValidationError("Description must be a string.")
+
+    description = description.strip()
+
+    if len(description) > 2000:
+        raise TaskValidationError("description cannot exceed 2000 characters.")
+
+    return description
+
+
+def validate_priority(priority: str) -> str:
+    if not isinstance(priority, str):
+        raise TaskValidationError("Priority must be a string.")
+
+    priority = priority.lower().strip()
+
+    if priority not in VALID_PRIORITIES:
+        raise TaskValidationError("Priority must be \"low\", \"medium\", or \"high\".")
+
+    return priority
+
+
+def validate_due_at(due_at: datetime) -> datetime:
+    if not isinstance(due_at, datetime):
+        raise TaskValidationError("Deadline must be a datetime.")
+
+    if due_at.tzinfo is None or due_at.utcoffset() is None:
+        raise TaskValidationError("Deadline must include timezone information.")
+
+    due_at = due_at.astimezone(timezone.utc)
+
+    if due_at <= datetime.now(timezone.utc):
+        raise TaskValidationError("Deadline must be in the future.")
+
+    return due_at

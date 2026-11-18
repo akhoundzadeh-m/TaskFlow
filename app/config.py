@@ -27,3 +27,5 @@ if API_TOKEN is None or not API_TOKEN.strip():
 # Responses
 with open(RESPONSES_PATH, encoding="utf-8") as f:
     responses = json.load(f)
+
+VALID_PRIORITIES = ["low", "medium", "high"]

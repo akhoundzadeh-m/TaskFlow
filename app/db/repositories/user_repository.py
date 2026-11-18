@@ -42,9 +42,12 @@ class UserRepository:
         return user
 
 
-    def delete(self, telegram_id: int) -> None:
+    def delete(self, telegram_id: int) -> bool:
         user = self.get_by_telegram_id(telegram_id)
+
+        if user is None:
+            return False
         
-        if user:
-            self.session.delete(user)
-            self.session.flush()
+        self.session.delete(user)
+        self.session.flush()
+        return True

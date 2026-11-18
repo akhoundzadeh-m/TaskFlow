@@ -13,6 +13,7 @@ telebot.logger.setLevel(logging.INFO)
 # Directories
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RESPONSES_PATH = PROJECT_ROOT / "responses.json"
+DATABASE_PATH = PROJECT_ROOT / "app/db/telegram-task-manager.db"
 
 # API Token
 load_dotenv(PROJECT_ROOT / ".env", override=False)

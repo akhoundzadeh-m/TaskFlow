@@ -9,16 +9,16 @@ def register_user(
 ) -> None:
     try:
         with SessionFactory.begin() as session:
-            repository = UserRepository(session)
-            user = repository.get_by_telegram_id(telegram_id)
+            user_repo = UserRepository(session)
+            user = user_repo.get_by_telegram_id(telegram_id)
 
             if user is None:
-                repository.create(
+                user_repo.create(
                     telegram_id=telegram_id,
                     username=username,
                 )
             else:
-                repository.update(
+                user_repo.update(
                     telegram_id=telegram_id,
                     username=username,
                 )
@@ -29,6 +29,22 @@ def register_user(
 
     else:
         logger.info("User registration completed successfully.")
+
+
+def is_registered(telegram_id: int) -> bool:
+    try:
+        with SessionFactory.begin() as session:
+            user_repo = UserRepository(session)
+            user = user_repo.get_by_telegram_id(telegram_id)
+
+            if user is None:
+                return False
+            else:
+                return True
+            
+    except Exception:
+        logger.exception("User registeration check failed.")
+        raise
 
 
 def delete_account(telegram_id: int) -> bool:

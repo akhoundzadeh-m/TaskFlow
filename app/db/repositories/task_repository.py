@@ -99,9 +99,12 @@ class TaskRepository:
             self,
             user_id: int,
             task_id: int
-    ) -> None:
+    ) -> bool:
         task = self.get_by_id(user_id, task_id)
 
-        if task:
-            self.session.delete(task)
-            self.session.flush()
+        if task is None:
+            return False
+
+        self.session.delete(task)
+        self.session.flush()
+        return True

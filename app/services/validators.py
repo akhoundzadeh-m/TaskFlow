@@ -1,4 +1,4 @@
-from app.config import VALID_PRIORITIES
+from app.config import VALID_PRIORITIES, VALID_STATUS
 
 from datetime import datetime, timezone
 
@@ -58,3 +58,15 @@ def validate_due_at(due_at: datetime) -> datetime:
         raise TaskValidationError("Deadline must be in the future.")
 
     return due_at
+
+
+def validate_status(status: str) -> str:
+    if not isinstance(status, str):
+        raise TaskValidationError("Status must be a string.")
+
+    status = status.lower().strip()
+
+    if status not in VALID_STATUS:
+        raise TaskValidationError("Status must be \"pending\" or \"completed\"")
+
+    return status

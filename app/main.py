@@ -6,6 +6,8 @@ from app.bot.handlers.start import command_start, command_help, command_cancel
 from app.bot.handlers.add_task import (
     command_add, receive_title, receive_description, receive_priority, receive_deadline
 )
+from app.bot.handlers.list_tasks import command_tasks, callback_navigate_page
+from app.bot.handlers.view_task import callback_view_task
 
 from app.db.database import initialize_database
 
@@ -23,6 +25,19 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_message_handler(command_help, commands=["help"], pass_bot=True)
     bot.register_message_handler(command_cancel, commands=["cancel"], pass_bot=True)
     bot.register_message_handler(command_add, commands=["add"], pass_bot=True)
+    bot.register_message_handler(command_tasks, commands=["tasks"], pass_bot=True)
+
+    # Callbacks
+    bot.register_callback_query_handler(
+        callback_navigate_page,
+        func=lambda call: call.data is not None and call.data.startswith("task:page:"),
+        pass_bot=True
+    )
+    bot.register_callback_query_handler(
+        callback_view_task,
+        func=lambda call: call.data is not None and call.data.startswith("task:view:"),
+        pass_bot=True
+    )
 
     # Messages
     bot.register_message_handler(
@@ -32,7 +47,6 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda message: message.text.lower().strip() == "cancel",
         pass_bot=True
     )
-
     bot.register_message_handler(
         receive_title,
         state=AddTaskStates.title,
@@ -40,7 +54,6 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda message: not message.text.startswith("/"),
         pass_bot=True
     )
-
     bot.register_message_handler(
         receive_description,
         state=AddTaskStates.description,
@@ -48,7 +61,6 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda message: not message.text.startswith("/"),
         pass_bot=True
     )
-
     bot.register_message_handler(
             receive_priority,
             state=AddTaskStates.priority,
@@ -56,7 +68,6 @@ def register_handlers(bot: AsyncTeleBot) -> None:
             func=lambda message: not message.text.startswith("/"),
             pass_bot=True
         )
-
     bot.register_message_handler(
             receive_deadline,
             state=AddTaskStates.deadline,

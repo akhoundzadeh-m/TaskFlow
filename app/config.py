@@ -30,3 +30,4 @@ with open(RESPONSES_PATH, encoding="utf-8") as f:
 
 VALID_PRIORITIES = ["low", "medium", "high"]
 VALID_STATUS = ["pending", "completed"]
+TASK_PER_PAGE = 5

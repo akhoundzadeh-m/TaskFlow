@@ -59,7 +59,7 @@ class TaskRepository:
         statement = (
             select(Task)
             .where(Task.user_id == user_id)
-            .order_by(Task.created_at.asc())
+            .order_by(Task.created_at.asc(), Task.id.asc())
             .offset(offset)
             .limit(limit)
         )

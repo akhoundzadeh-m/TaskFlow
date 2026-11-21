@@ -51,7 +51,12 @@ def create_task(
         return task_id
 
 
-def list_tasks(telegram_id: int, status: str | None = None) -> list[dict[str, object]]:
+def list_tasks(
+        telegram_id: int,
+        status: str | None = None,
+        limit: int = None,
+        offset: int = 0
+) -> list[dict[str, object]]:
     try:
         with SessionFactory.begin() as session:
             uesr_repo = UserRepository(session)
@@ -66,7 +71,9 @@ def list_tasks(telegram_id: int, status: str | None = None) -> list[dict[str, ob
             task_repo = TaskRepository(session)
             tasks = task_repo.list_for_user(
                 user_id=user.id,
-                status=status
+                status=status,
+                limit=limit,
+                offset=offset
             )
 
             tasks_data = []

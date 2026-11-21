@@ -52,9 +52,17 @@ class TaskRepository:
     def list_for_user(
             self,
             user_id: int,
-            status: str | None = None
+            status: str | None = None,
+            limit: int = None,
+            offset: int = 0
     ) -> list[Task]:
-        statement = select(Task).where(Task.user_id == user_id)
+        statement = (
+            select(Task)
+            .where(Task.user_id == user_id)
+            .order_by(Task.created_at.asc())
+            .offset(offset)
+            .limit(limit)
+        )
 
         if status is not None:
             statement = statement.where(Task.status == status)

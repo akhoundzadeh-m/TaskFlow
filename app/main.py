@@ -7,7 +7,9 @@ from app.bot.handlers.add_task import (
     command_add, receive_title, receive_description, receive_priority, receive_deadline
 )
 from app.bot.handlers.list_tasks import command_tasks, callback_navigate_page
-from app.bot.handlers.view_task import callback_view_task
+from app.bot.handlers.view_task import (
+    callback_view_task, callback_complete_task
+)
 
 from app.db.database import initialize_database
 
@@ -36,6 +38,11 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_callback_query_handler(
         callback_view_task,
         func=lambda call: call.data is not None and call.data.startswith("task:view:"),
+        pass_bot=True
+    )
+    bot.register_callback_query_handler(
+        callback_complete_task,
+        func=lambda call: call.data is not None and call.data.startswith("task:complete:"),
         pass_bot=True
     )
 

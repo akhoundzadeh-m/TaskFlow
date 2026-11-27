@@ -1,6 +1,6 @@
 from app.config import logger
 
-from app.services.task_service import get_task
+from app.services.task_service import get_task, complete_task
 from app.services.validators import TaskValidationError
 
 from telebot.types import (
@@ -33,28 +33,40 @@ def build_task_view(
     )
 
     markup = InlineKeyboardMarkup(row_width=2)
-    markup.add(
-        InlineKeyboardButton(
-            text="✅ Complete",
-            callback_data=f"task:complete:{task.get('id')}"
-        ),
+    keyboard_buttons = []
+    if task["status"] == "pending":
+        keyboard_buttons.append(
+            InlineKeyboardButton(
+                text="✅ Complete",
+                callback_data=f"task:complete:{task.get('id')}:{cur_page}"
+            )
+        )
+    keyboard_buttons.append(
         InlineKeyboardButton(
             text="✏️ Edit",
             callback_data=f"task:edit:{task.get('id')}"
-        ),
+        )
+    )
+    keyboard_buttons.append(
         InlineKeyboardButton(
             text="⏰ Reminder",
             callback_data=f"task:reminder:{task.get('id')}"
-        ),
+        )
+    )
+    keyboard_buttons.append(
         InlineKeyboardButton(
             text="🗑️ Delete",
             callback_data=f"task:delete:{task.get('id')}"
-        ),
+        )
+    )
+    keyboard_buttons.append(
         InlineKeyboardButton(
             text="⬅️ Back",
             callback_data=f"task:page:{cur_page}"
         )
     )
+
+    markup.add(*keyboard_buttons)
 
     return msg, markup
 
@@ -123,3 +135,83 @@ async def callback_view_task(
     
     except Exception:
         logger.exception("Task lisk retrieve successfully, but failed to send reply message.")
+
+
+async def callback_complete_task(
+        call: CallbackQuery,
+        bot: AsyncTeleBot
+) -> None:
+    await bot.answer_callback_query(call.id)
+    
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) != 4 or parts[:2] != ["task", "complete"]:
+            raise ValueError("Invalid callback format.")
+
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+        cur_page = int(parts[3])
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This task button is invalid."
+        )
+        return
+
+    try:
+        await asyncio.to_thread(
+            complete_task,
+            telegram_id=call.from_user.id,
+            task_id=task_id
+        )
+
+    except TaskValidationError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This task is no longer available."
+        )
+        return
+
+    except Exception:
+        logger.exception("Couldn't update task %s status.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't update the task status. Please try again later."
+        )
+        return
+
+    try:
+        task = await asyncio.to_thread(
+            get_task,
+            telegram_id=call.from_user.id,
+            task_id=task_id
+        )
+
+        msg, markup = build_task_view(task, cur_page)
+
+        await bot.edit_message_text(
+            text=msg,
+            chat_id=call.message.chat.id,
+            message_id=call.message.id,
+            reply_markup=markup
+        )
+
+    except Exception:
+        logger.exception("Task status successfully updated, but couldn't send the updated information.")
+        await bot.send_message(
+            call.message.chat.id,
+            "Task status updated successfully."
+        )
+        return
+
+    
+        

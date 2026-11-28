@@ -14,7 +14,8 @@ import asyncio
 
 def build_task_view(
         task: dict[str, object],
-        cur_page: int = 0
+        cur_page: int = 0,
+        task_filter: str = "all",
 ) -> tuple[str, InlineKeyboardMarkup]:
     description = task["description"] or "No description"
     due_at = task["due_at"]
@@ -39,13 +40,13 @@ def build_task_view(
         keyboard_buttons.append(
             InlineKeyboardButton(
                 text="✅ Complete",
-                callback_data=f"task:complete:{task.get('id')}:{cur_page}"
+                callback_data=f"task:complete:{task.get('id')}:{task_filter}:{cur_page}"
             )
         )
     keyboard_buttons.append(
         InlineKeyboardButton(
             text="✏️ Edit",
-            callback_data=f"task:edit:{task.get('id')}:{cur_page}"
+            callback_data=f"task:edit:{task.get('id')}:{task_filter}:{cur_page}"
         )
     )
     keyboard_buttons.append(
@@ -57,13 +58,13 @@ def build_task_view(
     keyboard_buttons.append(
         InlineKeyboardButton(
             text="🗑️ Delete",
-            callback_data=f"task:delete:{task.get('id')}:{cur_page}"
+            callback_data=f"task:delete:{task.get('id')}:{task_filter}:{cur_page}"
         )
     )
     keyboard_buttons.append(
         InlineKeyboardButton(
             text="⬅️ Back",
-            callback_data=f"task:page:{cur_page}"
+            callback_data=f"task:page:{task_filter}:{cur_page}"
         )
     )
 
@@ -84,14 +85,18 @@ async def callback_view_task(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) !=4 or parts[:2] != ["task", "view"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["task", "view"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -125,7 +130,7 @@ async def callback_view_task(
         return
 
     try:
-        msg, markup = build_task_view(task, cur_page=cur_page)
+        msg, markup = build_task_view(task, cur_page=cur_page, task_filter=task_filter)
 
         await bot.edit_message_text(
             text=msg,
@@ -150,14 +155,18 @@ async def callback_complete_task(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:2] != ["task", "complete"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["task", "complete"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -197,7 +206,7 @@ async def callback_complete_task(
             task_id=task_id
         )
 
-        msg, markup = build_task_view(task, cur_page)
+        msg, markup = build_task_view(task, cur_page=cur_page, task_filter=task_filter)
 
         await bot.edit_message_text(
             text=msg,
@@ -227,14 +236,18 @@ async def callback_delete_task(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:2] != ["task", "delete"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["task", "delete"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -249,7 +262,7 @@ async def callback_delete_task(
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(
             InlineKeyboardButton(text="Yes", callback_data=f"delete:confirm:{task_id}"),
-            InlineKeyboardButton(text="No", callback_data=f"task:view:{task_id}:{cur_page}")
+            InlineKeyboardButton(text="No", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}")
         )
 
         await bot.edit_message_text(

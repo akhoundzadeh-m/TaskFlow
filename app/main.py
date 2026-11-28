@@ -6,7 +6,9 @@ from app.bot.handlers.start import command_start, command_help, command_cancel
 from app.bot.handlers.add_task import (
     command_add, receive_title, receive_description, receive_priority, receive_deadline
 )
-from app.bot.handlers.list_tasks import command_tasks, callback_navigate_page
+from app.bot.handlers.list_tasks import (
+    command_tasks, command_pending, command_completed, callback_navigate_page
+)
 from app.bot.handlers.view_task import (
     callback_view_task, callback_complete_task, callback_delete_task, callback_delete_confirm
 )
@@ -32,6 +34,9 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_message_handler(command_cancel, commands=["cancel"], pass_bot=True)
     bot.register_message_handler(command_add, commands=["add"], pass_bot=True)
     bot.register_message_handler(command_tasks, commands=["tasks"], pass_bot=True)
+
+    bot.register_message_handler(command_pending, commands=["pending"], pass_bot=True)
+    bot.register_message_handler(command_completed, commands=["completed"], pass_bot=True)
 
     # Callbacks
     bot.register_callback_query_handler(

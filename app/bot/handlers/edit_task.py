@@ -30,14 +30,18 @@ async def callback_edit_task(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) !=4 or parts[:2] != ["task", "edit"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["task", "edit"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -51,11 +55,11 @@ async def callback_edit_task(
     try:
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(
-            InlineKeyboardButton(text="Title", callback_data=f"edit:title:{task_id}:{cur_page}"),
-            InlineKeyboardButton(text="Description", callback_data=f"edit:description:{task_id}:{cur_page}"),
-            InlineKeyboardButton(text="Priority", callback_data=f"edit:priority:{task_id}:{cur_page}"),
-            InlineKeyboardButton(text="Deadline", callback_data=f"edit:deadline:{task_id}:{cur_page}"),
-            InlineKeyboardButton(text="⬅️ Back", callback_data=f"task:view:{task_id}:{cur_page}"),
+            InlineKeyboardButton(text="Title", callback_data=f"edit:title:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="Description", callback_data=f"edit:description:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="Priority", callback_data=f"edit:priority:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="Deadline", callback_data=f"edit:deadline:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="⬅️ Back", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}"),
         )
 
         await bot.edit_message_text(
@@ -86,14 +90,18 @@ async def callback_edit_title(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:2] != ["edit", "title"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["edit", "title"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -116,6 +124,7 @@ async def callback_edit_title(
             chat_id=call.message.chat.id,
             task_id=task_id,
             page=cur_page,
+            task_filter=task_filter,
         )
 
         await bot.edit_message_text(
@@ -156,6 +165,7 @@ async def receive_edit_title(
         async with state.data() as data:
             task_id = data.get("task_id")
             page = data.get("page", 0)
+            task_filter = data.get("task_filter", "all")
 
         task = await asyncio.to_thread(
             edit_task,
@@ -184,7 +194,7 @@ async def receive_edit_title(
         logger.exception("Task %s title was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page)
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:
@@ -203,14 +213,18 @@ async def callback_edit_description(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:2] != ["edit", "description"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["edit", "description"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -233,6 +247,7 @@ async def callback_edit_description(
             chat_id=call.message.chat.id,
             task_id=task_id,
             page=cur_page,
+            task_filter=task_filter,
         )
 
         await bot.edit_message_text(
@@ -277,6 +292,7 @@ async def receive_edit_description(
         async with state.data() as data:
             task_id = data.get("task_id")
             page = data.get("page", 0)
+            task_filter = data.get("task_filter", "all")
 
         task = await asyncio.to_thread(
             edit_task,
@@ -305,7 +321,7 @@ async def receive_edit_description(
         logger.exception("Task %s description was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page)
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:
@@ -324,14 +340,18 @@ async def callback_edit_priority(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:2] != ["edit", "priority"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["edit", "priority"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -354,6 +374,7 @@ async def callback_edit_priority(
             chat_id=call.message.chat.id,
             task_id=task_id,
             page=cur_page,
+            task_filter=task_filter,
         )
 
         await bot.edit_message_text(
@@ -394,6 +415,7 @@ async def receive_edit_priority(
         async with state.data() as data:
             task_id = data.get("task_id")
             page = data.get("page", 0)
+            task_filter = data.get("task_filter", "all")
 
         task = await asyncio.to_thread(
             edit_task,
@@ -422,7 +444,7 @@ async def receive_edit_priority(
         logger.exception("Task %s priority was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page)
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:
@@ -441,14 +463,18 @@ async def callback_edit_deadline(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:2] != ["edit", "deadline"]:
+        if len(parts) not in (4, 5) or parts[:2] != ["edit", "deadline"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[2])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
-        cur_page = int(parts[3])
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
         if cur_page < 0:
             raise ValueError("Invalid page.")
 
@@ -471,6 +497,7 @@ async def callback_edit_deadline(
             chat_id=call.message.chat.id,
             task_id=task_id,
             page=cur_page,
+            task_filter=task_filter,
         )
 
         await bot.edit_message_text(
@@ -515,6 +542,7 @@ async def receive_edit_deadline(
         async with state.data() as data:
             task_id = data.get("task_id")
             page = data.get("page", 0)
+            task_filter = data.get("task_filter", "all")
 
         task = await asyncio.to_thread(
             edit_task,
@@ -543,7 +571,7 @@ async def receive_edit_deadline(
         logger.exception("Task %s deadline was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page)
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:

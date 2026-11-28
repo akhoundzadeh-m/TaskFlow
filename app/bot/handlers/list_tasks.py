@@ -11,11 +11,12 @@ import asyncio
 
 def build_tasks_page(
         tasks: list[dict[str, object]],
+        filter: str,
         requested_page: int
 ) -> tuple[str, InlineKeyboardMarkup]:
     offset = requested_page * TASK_PER_PAGE
     markup = InlineKeyboardMarkup(row_width=1)
-    msg = f"Your tasks. PAGE {requested_page + 1}\n\n"
+    msg = f"{filter.capitalize()} tasks. PAGE {requested_page + 1}\n\n"
 
     for i, task in enumerate(tasks[:TASK_PER_PAGE]):
         task_number = i + offset + 1
@@ -28,7 +29,7 @@ def build_tasks_page(
         markup.add(
             InlineKeyboardButton(
                 text=f"{task_number}. {task.get('title')[:50]}",
-                callback_data=f"task:view:{task.get('id')}:{requested_page}"
+                callback_data=f"task:view:{task.get('id')}:{filter}:{requested_page}"
             )
         )
 
@@ -38,7 +39,7 @@ def build_tasks_page(
         navigation.append(
             InlineKeyboardButton(
                 text="⬅️ Previous",
-                callback_data=f"task:page:{requested_page - 1}"
+                callback_data=f"task:page:{filter}:{requested_page - 1}"
             )
         )
 
@@ -46,7 +47,7 @@ def build_tasks_page(
         navigation.append(
             InlineKeyboardButton(
                 text="Next ➡️",
-                callback_data=f"task:page:{requested_page + 1}"
+                callback_data=f"task:page:{filter}:{requested_page + 1}"
             )
         )
 
@@ -60,7 +61,8 @@ def build_tasks_page(
 async def command_tasks(
         message: Message,
         bot: AsyncTeleBot,
-        telegram_id: int | None = None
+        telegram_id: int | None = None,
+        status: str | None = None,
 ) -> None:
     if telegram_id is None:
         if message.from_user is None:
@@ -76,6 +78,7 @@ async def command_tasks(
         task_list = await asyncio.to_thread(
             list_tasks,
             telegram_id=telegram_id,
+            status=status,
             limit=TASK_PER_PAGE+1,
             offset=0
         )
@@ -92,12 +95,15 @@ async def command_tasks(
         if not task_list:
             await bot.send_message(
                 message.chat.id,
-                "You have no task in your list. Use /add to create a new task."
+                "You have no tasks. Use /add to create one."
+                if status is None
+                else f"You have no {status} tasks."
             )
             return
 
         msg, markup = build_tasks_page(
             tasks=task_list,
+            filter=status or "all",
             requested_page=0
         )
 
@@ -123,10 +129,14 @@ async def callback_navigate_page(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) !=3 or parts[:2] != ["task", "page"]:
+        if len(parts) not in (3, 4) or parts[:2] != ["task", "page"]:
             raise ValueError("Invalid callback format.")
 
-        requested_page = int(parts[2])
+        task_filter = parts[2] if len(parts) == 4 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        requested_page = int(parts[-1])
 
         if requested_page < 0:
             raise ValueError("Page must be non-negative")
@@ -142,6 +152,7 @@ async def callback_navigate_page(
         task_list = await asyncio.to_thread(
             list_tasks,
             telegram_id=call.from_user.id,
+            status=None if task_filter == "all" else task_filter,
             limit=TASK_PER_PAGE+1,
             offset=requested_page * TASK_PER_PAGE
         )
@@ -163,6 +174,7 @@ async def callback_navigate_page(
 
         msg, markup = build_tasks_page(
             tasks=task_list,
+            filter=task_filter,
             requested_page=requested_page
         )
 
@@ -177,3 +189,10 @@ async def callback_navigate_page(
             logger.exception("Task lisk retrieve successfully, but failed to send reply message.")
 
     
+
+async def command_pending(message: Message, bot: AsyncTeleBot) -> None:
+    await command_tasks(message, bot, status="pending")
+
+
+async def command_completed(message: Message, bot: AsyncTeleBot) -> None:
+    await command_tasks(message, bot, status="completed")

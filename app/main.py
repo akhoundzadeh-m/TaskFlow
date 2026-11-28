@@ -1,6 +1,6 @@
 from app.config import API_TOKEN
 
-from app.bot.states import AddTaskStates
+from app.bot.states import AddTaskStates, EditTaskStates
 
 from app.bot.handlers.start import command_start, command_help, command_cancel
 from app.bot.handlers.add_task import (
@@ -9,6 +9,10 @@ from app.bot.handlers.add_task import (
 from app.bot.handlers.list_tasks import command_tasks, callback_navigate_page
 from app.bot.handlers.view_task import (
     callback_view_task, callback_complete_task, callback_delete_task, callback_delete_confirm
+)
+from app.bot.handlers.edit_task import (
+    callback_edit_task, callback_edit_title, receive_edit_title, callback_edit_description,
+    receive_edit_description, callback_edit_priority, receive_edit_priority, callback_edit_deadline, receive_edit_deadline
 )
 
 from app.db.database import initialize_database
@@ -55,6 +59,31 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda call: call.data is not None and call.data.startswith("delete:confirm:"),
         pass_bot=True
     )
+    bot.register_callback_query_handler(
+        callback_edit_task,
+        func=lambda call: call.data is not None and call.data.startswith("task:edit:"),
+        pass_bot=True
+    )
+    bot.register_callback_query_handler(
+        callback_edit_title,
+        func=lambda call: call.data is not None and call.data.startswith("edit:title:"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_edit_description,
+        func=lambda call: call.data is not None and call.data.startswith("edit:description:"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_edit_priority,
+        func=lambda call: call.data is not None and call.data.startswith("edit:priority:"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_edit_deadline,
+        func=lambda call: call.data is not None and call.data.startswith("edit:deadline:"),
+        pass_bot=True,
+    )
 
     # Messages
     bot.register_message_handler(
@@ -92,6 +121,35 @@ def register_handlers(bot: AsyncTeleBot) -> None:
             func=lambda message: not message.text.startswith("/"),
             pass_bot=True
         )
+    bot.register_message_handler(
+        receive_edit_title,
+        state=EditTaskStates.title,
+        content_types=["text"],
+        func=lambda message: not message.text.startswith("/"),
+        pass_bot=True,
+        )
+    bot.register_message_handler(
+        receive_edit_description,
+        state=EditTaskStates.description,
+        content_types=["text"],
+        func=lambda message: not message.text.startswith("/"),
+        pass_bot=True,
+    )
+    bot.register_message_handler(
+        receive_edit_priority,
+        state=EditTaskStates.priority,
+        content_types=["text"],
+        func=lambda message: not message.text.startswith("/"),
+        pass_bot=True,
+    )
+    bot.register_message_handler(
+        receive_edit_deadline,
+        state=EditTaskStates.deadline,
+        content_types=["text"],
+        func=lambda message: not message.text.startswith("/"),
+        pass_bot=True,
+    )
+    
 
 def initialize_bot() -> AsyncTeleBot:
     bot = AsyncTeleBot(API_TOKEN, state_storage=StateMemoryStorage())

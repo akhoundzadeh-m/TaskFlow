@@ -5,3 +5,9 @@ class AddTaskStates(StatesGroup):
     description = State()
     priority = State()
     deadline = State()
+
+class EditTaskStates(StatesGroup):
+    title = State()
+    description = State()
+    priority = State()
+    deadline = State()

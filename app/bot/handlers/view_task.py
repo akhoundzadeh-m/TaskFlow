@@ -45,7 +45,7 @@ def build_task_view(
     keyboard_buttons.append(
         InlineKeyboardButton(
             text="✏️ Edit",
-            callback_data=f"task:edit:{task.get('id')}"
+            callback_data=f"task:edit:{task.get('id')}:{cur_page}"
         )
     )
     keyboard_buttons.append(
@@ -289,7 +289,7 @@ async def callback_delete_confirm(
     except ValueError:
         await bot.send_message(
             call.message.chat.id,
-            "This task button is invalid."
+            "This button is invalid."
         )
         return
 

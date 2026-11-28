@@ -8,7 +8,7 @@ from app.bot.handlers.add_task import (
 )
 from app.bot.handlers.list_tasks import command_tasks, callback_navigate_page
 from app.bot.handlers.view_task import (
-    callback_view_task, callback_complete_task
+    callback_view_task, callback_complete_task, callback_delete_task, callback_delete_confirm
 )
 
 from app.db.database import initialize_database
@@ -45,10 +45,20 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda call: call.data is not None and call.data.startswith("task:complete:"),
         pass_bot=True
     )
+    bot.register_callback_query_handler(
+        callback_delete_task,
+        func=lambda call: call.data is not None and call.data.startswith("task:delete:"),
+        pass_bot=True
+    )
+    bot.register_callback_query_handler(
+        callback_delete_confirm,
+        func=lambda call: call.data is not None and call.data.startswith("delete:confirm:"),
+        pass_bot=True
+    )
 
     # Messages
     bot.register_message_handler(
-        command_cancel,
+        command_cancel, 
         state="*",
         content_types=["text"],
         func=lambda message: message.text.lower().strip() == "cancel",

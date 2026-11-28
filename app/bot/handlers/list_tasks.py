@@ -57,18 +57,25 @@ def build_tasks_page(
     return msg, markup
 
 
-async def command_tasks(message: Message, bot: AsyncTeleBot) -> None:
-    if message.from_user is None:
-        await bot.send_message(
-            message.chat.id,
-            "I couldn't identify your account. Please try in a private chat."
-        )
-        return
+async def command_tasks(
+        message: Message,
+        bot: AsyncTeleBot,
+        telegram_id: int | None = None
+) -> None:
+    if telegram_id is None:
+        if message.from_user is None:
+            await bot.send_message(
+                message.chat.id,
+                "I couldn't identify your account. Please try in a private chat."
+            )
+            return
+
+        telegram_id = message.from_user.id
 
     try:
         task_list = await asyncio.to_thread(
             list_tasks,
-            telegram_id=message.from_user.id,
+            telegram_id=telegram_id,
             limit=TASK_PER_PAGE+1,
             offset=0
         )

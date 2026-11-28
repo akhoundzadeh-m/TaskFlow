@@ -1,7 +1,8 @@
 from app.config import logger
 
-from app.services.task_service import get_task, complete_task
+from app.services.task_service import get_task, complete_task, delete_task
 from app.services.validators import TaskValidationError
+from app.bot.handlers.list_tasks import command_tasks
 
 from telebot.types import (
     Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
@@ -56,7 +57,7 @@ def build_task_view(
     keyboard_buttons.append(
         InlineKeyboardButton(
             text="🗑️ Delete",
-            callback_data=f"task:delete:{task.get('id')}"
+            callback_data=f"task:delete:{task.get('id')}:{cur_page}"
         )
     )
     keyboard_buttons.append(
@@ -213,5 +214,120 @@ async def callback_complete_task(
         )
         return
 
-    
+
+async def callback_delete_task(
+        call: CallbackQuery,
+        bot: AsyncTeleBot
+) -> None:
+    await bot.answer_callback_query(call.id)
         
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) != 4 or parts[:2] != ["task", "delete"]:
+            raise ValueError("Invalid callback format.")
+
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+        cur_page = int(parts[3])
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This task button is invalid."
+        )
+        return
+
+    try:
+        markup = InlineKeyboardMarkup(row_width=2)
+        markup.add(
+            InlineKeyboardButton(text="Yes", callback_data=f"delete:confirm:{task_id}"),
+            InlineKeyboardButton(text="No", callback_data=f"task:view:{task_id}:{cur_page}")
+        )
+
+        await bot.edit_message_text(
+            text="Are you sure you want to delete this task?",
+            chat_id=call.message.chat.id,
+            message_id=call.message.id,
+            reply_markup=markup
+        )
+
+    except Exception:
+        logger.exception("Couldn't send delete confirmation message.")
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't delete the task. Please try again later."
+        )
+        return
+
+async def callback_delete_confirm(
+        call: CallbackQuery,
+        bot: AsyncTeleBot
+) -> None:
+    await bot.answer_callback_query(call.id)
+            
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) != 3 or parts[:2] != ["delete", "confirm"]:
+            raise ValueError("Invalid callback format.")
+
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This task button is invalid."
+        )
+        return
+
+    try:
+        await asyncio.to_thread(
+            delete_task,
+            telegram_id=call.from_user.id,
+            task_id=task_id
+        )
+
+    except TaskValidationError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This task is no longer available."
+        )
+        return
+
+    except Exception:
+        logger.exception("Couldn't delete task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't delete the task. Please try again later."
+        )
+        return
+
+    try:
+        await bot.delete_message(
+            call.message.chat.id,
+            call.message.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't delete task %s view message.", task_id)
+
+    await command_tasks(
+        message=call.message,
+        bot=bot,
+        telegram_id=call.from_user.id
+    )
+
+    

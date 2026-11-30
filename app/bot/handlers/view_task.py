@@ -1,5 +1,6 @@
 from app.config import logger
 
+from app.services.user_service import get_timezone
 from app.services.task_service import get_task, complete_task, delete_task
 from app.services.validators import TaskValidationError
 from app.bot.handlers.list_tasks import command_tasks
@@ -10,17 +11,20 @@ from telebot.types import (
 
 from telebot.async_telebot import AsyncTeleBot
 
+from zoneinfo import ZoneInfo
+
 import asyncio
 
 def build_task_view(
         task: dict[str, object],
         cur_page: int = 0,
         task_filter: str = "all",
+        timezone: str = "UTC"
 ) -> tuple[str, InlineKeyboardMarkup]:
     description = task["description"] or "No description"
     due_at = task["due_at"]
     deadline = (
-        due_at.strftime("%Y-%m-%d %H:%M UTC")
+        f"{due_at.astimezone(ZoneInfo(timezone)):%Y-%m-%d %H:%M} {timezone}"
         if due_at is not None
         else "No deadline"
     )
@@ -122,7 +126,7 @@ async def callback_view_task(
         return
 
     except Exception:
-        logger.exception("Failed to retrieve task from callback.")
+        logger.exception("Couldn't retrieve task %s for its detail view.", task_id)
         await bot.send_message(
             call.message.chat.id,
             "Couldn't retrieve the task. Please try again later."
@@ -130,7 +134,21 @@ async def callback_view_task(
         return
 
     try:
-        msg, markup = build_task_view(task, cur_page=cur_page, task_filter=task_filter)
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=call.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't retrieve the user's timezone to display task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't load your timezone to display the task. Please try again later.",
+        )
+        return
+
+    try:
+        msg, markup = build_task_view(task, cur_page=cur_page, task_filter=task_filter, timezone=timezone)
 
         await bot.edit_message_text(
             text=msg,
@@ -140,7 +158,7 @@ async def callback_view_task(
         )
     
     except Exception:
-        logger.exception("Task lisk retrieve successfully, but failed to send reply message.")
+        logger.exception("Task %s was retrieved, but displaying its details failed.", task_id)
 
 
 async def callback_complete_task(
@@ -200,13 +218,28 @@ async def callback_complete_task(
         return
 
     try:
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=call.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Task %s was completed, but timezone retrieval failed.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Your task was completed, but I couldn't load your timezone "
+            "to display the updated task. Use /tasks to view it later.",
+        )
+        return
+
+    try:
         task = await asyncio.to_thread(
             get_task,
             telegram_id=call.from_user.id,
             task_id=task_id
         )
 
-        msg, markup = build_task_view(task, cur_page=cur_page, task_filter=task_filter)
+        msg, markup = build_task_view(task, cur_page=cur_page, task_filter=task_filter, timezone=timezone)
 
         await bot.edit_message_text(
             text=msg,
@@ -216,10 +249,11 @@ async def callback_complete_task(
         )
 
     except Exception:
-        logger.exception("Task status successfully updated, but couldn't send the updated information.")
+        logger.exception("Task %s was completed, but refreshing its details failed.", task_id)
         await bot.send_message(
             call.message.chat.id,
-            "Task status updated successfully."
+            "Your task was completed, but I couldn't refresh its details. "
+            "Use /tasks to view it later."
         )
         return
 
@@ -273,10 +307,10 @@ async def callback_delete_task(
         )
 
     except Exception:
-        logger.exception("Couldn't send delete confirmation message.")
+        logger.exception("Couldn't display the deletion confirmation for task %s.", task_id)
         await bot.send_message(
             call.message.chat.id,
-            "Couldn't delete the task. Please try again later."
+            "Couldn't display the deletion confirmation. Please try again later."
         )
         return
 
@@ -335,7 +369,10 @@ async def callback_delete_confirm(
         )
 
     except Exception:
-        logger.exception("Couldn't delete task %s view message.", task_id)
+        logger.exception(
+            "Deletion request for task %s finished, but removing its view message failed.",
+            task_id,
+        )
 
     await command_tasks(
         message=call.message,

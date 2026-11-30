@@ -1,6 +1,8 @@
 from app.config import VALID_PRIORITIES, logger
 
 from app.bot.states import AddTaskStates
+
+from app.services.user_service import get_timezone
 from app.services.task_service import create_task
 from app.services.validators import (
     TaskValidationError, validate_title, validate_description, validate_priority, validate_due_at
@@ -175,9 +177,26 @@ async def receive_priority(message: Message, bot: AsyncTeleBot, state: StateCont
         )
         markup.add(KeyboardButton("skip"), KeyboardButton("cancel"))
 
+        try:
+            timezone = await asyncio.to_thread(
+                get_timezone,
+                message.from_user.id
+            )
+
+        except Exception:
+            logger.exception("Couldn't retrieve timezone for user %s during deadline input.", message.from_user.id)
+            await bot.send_message(
+                message.chat.id,
+                "task creation failed. Please try again later.",
+            )
+            return
+
+        await state.add_data(deadline_timezone=timezone)
+
         await bot.send_message(
             message.chat.id,
-            "Enter the deadline as YYYY-MM-DD HH:MM.\ntimezone: UTC\nExample: 2026-12-01 18:30\nType \"skip\" to continue without deadline. Use /cancel to stop.",
+            f"Enter the deadline as YYYY-MM-DD HH:MM.\ntimezone: {timezone}\n"
+            "Example: 2026-12-01 18:30\nType \"skip\" to continue without deadline. Use /cancel to stop.",
             reply_markup=markup
         )
 
@@ -207,7 +226,19 @@ async def receive_deadline(message: Message, bot: AsyncTeleBot, state: StateCont
         if deadline.lower().strip() == "skip":
             deadline = None
         else:
-            deadline = parse_deadline(deadline)
+            try:
+                async with state.data() as data:
+                    timezone = data["deadline_timezone"]
+
+            except Exception:
+                logger.exception("Couldn't read the deadline prompt timezone for user %s.", message.from_user.id)
+                await bot.send_message(
+                    message.chat.id,
+                    "Couldn't restore the deadline timezone. Use /cancel, then /add to start again.",
+                )
+                return
+
+            deadline = parse_deadline(deadline, timezone_name=timezone)
 
         async with state.data() as data:
             title=data.get("title")
@@ -251,7 +282,7 @@ async def receive_deadline(message: Message, bot: AsyncTeleBot, state: StateCont
             f"Title: {title}\n"
             f"Description: {'No Description' if description == None else description}\n"
             f"Priority: {priority}\n"
-            f"Deadline: {'No Deadline' if deadline == None else deadline}"
+            f"Deadline: {'No Deadline' if deadline == None else deadline.astimezone(ZoneInfo(timezone))}"
         )
         
         await bot.send_message(message.chat.id, text=msg, reply_markup=ReplyKeyboardRemove())

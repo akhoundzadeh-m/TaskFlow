@@ -2,7 +2,8 @@ from app.config import logger
 
 from app.bot.states import EditTaskStates
 
-from app.services.task_service import edit_task, get_task
+from app.services.user_service import get_timezone
+from app.services.task_service import edit_task
 from app.services.validators import (
     TaskValidationError, validate_title, validate_description, validate_priority, validate_due_at
 )
@@ -194,7 +195,22 @@ async def receive_edit_title(
         logger.exception("Task %s title was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=message.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Task %s title was saved, but timezone retrieval failed.", task_id)
+        await bot.send_message(
+            message.chat.id,
+            "Your title was saved, but I couldn't load your timezone "
+            "to display the updated task. Use /tasks to view it later.",
+        )
+        return
+
+    try:
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter, timezone=timezone)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:
@@ -321,7 +337,22 @@ async def receive_edit_description(
         logger.exception("Task %s description was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=message.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Task %s description was saved, but timezone retrieval failed.", task_id)
+        await bot.send_message(
+            message.chat.id,
+            "Your description was saved, but I couldn't load your timezone "
+            "to display the updated task. Use /tasks to view it later.",
+        )
+        return
+
+    try:
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter, timezone=timezone)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:
@@ -444,7 +475,22 @@ async def receive_edit_priority(
         logger.exception("Task %s priority was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=message.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Task %s priority was saved, but timezone retrieval failed.", task_id)
+        await bot.send_message(
+            message.chat.id,
+            "Your priority was saved, but I couldn't load your timezone "
+            "to display the updated task. Use /tasks to view it later.",
+        )
+        return
+
+    try:
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter, timezone=timezone)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:
@@ -500,8 +546,29 @@ async def callback_edit_deadline(
             task_filter=task_filter,
         )
 
+        try:
+            timezone = await asyncio.to_thread(
+                get_timezone,
+                call.from_user.id
+            )
+
+        except Exception:
+            logger.exception("Couldn't retrieve timezone for user %s during deadline input.", call.from_user.id)
+            await bot.send_message(
+                call.message.chat.id,
+                "task editing failed. Please try again later.",
+            )
+            return
+
+        await bot.add_data(
+            user_id=call.from_user.id,
+            chat_id=call.message.chat.id,
+            deadline_timezone=timezone,
+        )
+
         await bot.edit_message_text(
-            text="Enter new deadline as YYYY-MM-DD HH:MM.\ntimezone: UTC\nExample: 2026-12-01 18:30\nType \"clear\" to remove the deadline. Use /cancel to stop.",
+            text=f"Enter new deadline as YYYY-MM-DD HH:MM.\ntimezone: {timezone}\n"
+            "Example: 2026-12-01 18:30\nType \"clear\" to remove the deadline. Use /cancel to stop.",
             chat_id=call.message.chat.id,
             message_id=call.message.id
         )
@@ -532,7 +599,19 @@ async def receive_edit_deadline(
         if deadline.lower().strip() == "clear":
             deadline = None
         else:
-            deadline = parse_deadline(deadline)
+            try:
+                async with state.data() as data:
+                    timezone = data["deadline_timezone"]
+
+            except Exception:
+                logger.exception("Couldn't read the deadline prompt timezone for user %s.", message.from_user.id)
+                await bot.send_message(
+                    message.chat.id,
+                    "Couldn't restore the deadline timezone. Use /cancel, then start editing again.",
+                )
+                return
+            
+            deadline = parse_deadline(deadline, timezone_name=timezone)
 
     except TaskValidationError as error:
         await bot.send_message(message.chat.id, str(error))
@@ -571,7 +650,22 @@ async def receive_edit_deadline(
         logger.exception("Task %s deadline was saved, but edit cleanup failed.", task_id)
 
     try:
-        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter)
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=message.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Task %s deadline was saved, but timezone retrieval failed.", task_id)
+        await bot.send_message(
+            message.chat.id,
+            "Your deadline was saved, but I couldn't load your timezone "
+            "to display the updated task. Use /tasks to view it later.",
+        )
+        return
+
+    try:
+        text, markup = build_task_view(task, cur_page=page, task_filter=task_filter, timezone=timezone)
         await bot.send_message(message.chat.id, text, reply_markup=markup)
 
     except Exception:

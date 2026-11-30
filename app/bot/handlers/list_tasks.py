@@ -1,5 +1,6 @@
 from app.config import logger, TASK_PER_PAGE
 
+from app.services.user_service import get_timezone
 from app.services.task_service import list_tasks
 
 from telebot.types import (
@@ -7,12 +8,15 @@ from telebot.types import (
 )
 from telebot.async_telebot import AsyncTeleBot
 
+from zoneinfo import ZoneInfo
+
 import asyncio
 
 def build_tasks_page(
         tasks: list[dict[str, object]],
         filter: str,
-        requested_page: int
+        requested_page: int,
+        timezone: str = "UTC"
 ) -> tuple[str, InlineKeyboardMarkup]:
     offset = requested_page * TASK_PER_PAGE
     markup = InlineKeyboardMarkup(row_width=1)
@@ -20,10 +24,16 @@ def build_tasks_page(
 
     for i, task in enumerate(tasks[:TASK_PER_PAGE]):
         task_number = i + offset + 1
+        due_at = task["due_at"]
+        deadline = (
+            due_at.astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%d %H:%M")
+            if due_at is not None
+            else "No Deadline"
+        )
         msg = msg + (
             f"{task_number}. {task.get('title')}\n"
             f"{task.get('status')} . {task.get('priority')} priority\n"
-            f"{'No Deadline' if task.get('due_at') == None else task.get('due_at')}\n\n"
+            f"{deadline}\n\n"
         )
 
         markup.add(
@@ -101,10 +111,25 @@ async def command_tasks(
             )
             return
 
+        try:
+            timezone = await asyncio.to_thread(
+                get_timezone,
+                telegram_id=telegram_id
+            )
+
+        except Exception:
+            logger.exception("Couldn't retrieve the user's timezone to display tasks list for user %s.", telegram_id)
+            await bot.send_message(
+                message.chat.id,
+                "Couldn't load your timezone to display the tasks list. Please try again later.",
+            )
+            return
+
         msg, markup = build_tasks_page(
             tasks=task_list,
             filter=status or "all",
-            requested_page=0
+            requested_page=0,
+            timezone=timezone
         )
 
         await bot.send_message(
@@ -172,10 +197,25 @@ async def callback_navigate_page(
             )
             return
 
+        try:
+            timezone = await asyncio.to_thread(
+                get_timezone,
+                telegram_id=call.from_user.id
+            )
+
+        except Exception:
+            logger.exception("Couldn't retrieve the user's timezone to display tasks list for user %s.", call.from_user.id)
+            await bot.send_message(
+                call.message.chat.id,
+                "Couldn't load your timezone to display the tasks list. Please try again later.",
+            )
+            return
+
         msg, markup = build_tasks_page(
             tasks=task_list,
             filter=task_filter,
-            requested_page=requested_page
+            requested_page=requested_page,
+            timezone=timezone
         )
 
         await bot.edit_message_text(

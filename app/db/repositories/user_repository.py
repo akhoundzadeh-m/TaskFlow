@@ -42,6 +42,21 @@ class UserRepository:
         return user
 
 
+    def update_timezone(
+            self,
+            telegram_id: int,
+            timezone: str
+    ) -> bool:
+        user = self.get_by_telegram_id(telegram_id)
+
+        if user is None:
+            return False
+
+        user.timezone = timezone
+        self.session.flush()
+        return True
+
+
     def delete(self, telegram_id: int) -> bool:
         user = self.get_by_telegram_id(telegram_id)
 

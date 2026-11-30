@@ -1,8 +1,10 @@
 from app.config import API_TOKEN
 
-from app.bot.states import AddTaskStates, EditTaskStates
+from app.bot.states import AddTaskStates, EditTaskStates, EditSettingStates
 
-from app.bot.handlers.start import command_start, command_help, command_cancel
+from app.bot.handlers.general import command_start, command_help, command_cancel
+from app.bot.handlers.settings import command_settings, callback_edit_timezone, receive_edit_timezone
+from app.bot.handlers.timezone import command_timezone
 from app.bot.handlers.add_task import (
     command_add, receive_title, receive_description, receive_priority, receive_deadline
 )
@@ -32,11 +34,15 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_message_handler(command_start, commands=["start"], pass_bot=True)
     bot.register_message_handler(command_help, commands=["help"], pass_bot=True)
     bot.register_message_handler(command_cancel, commands=["cancel"], pass_bot=True)
-    bot.register_message_handler(command_add, commands=["add"], pass_bot=True)
-    bot.register_message_handler(command_tasks, commands=["tasks"], pass_bot=True)
 
+    bot.register_message_handler(command_add, commands=["add"], pass_bot=True)
+
+    bot.register_message_handler(command_tasks, commands=["tasks"], pass_bot=True)
     bot.register_message_handler(command_pending, commands=["pending"], pass_bot=True)
     bot.register_message_handler(command_completed, commands=["completed"], pass_bot=True)
+
+    bot.register_message_handler(command_settings, commands=["settings"], pass_bot=True)
+    bot.register_message_handler(command_timezone, commands=["timezone"], pass_bot=True)
 
     # Callbacks
     bot.register_callback_query_handler(
@@ -49,6 +55,7 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda call: call.data is not None and call.data.startswith("task:view:"),
         pass_bot=True
     )
+
     bot.register_callback_query_handler(
         callback_complete_task,
         func=lambda call: call.data is not None and call.data.startswith("task:complete:"),
@@ -87,6 +94,12 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_callback_query_handler(
         callback_edit_deadline,
         func=lambda call: call.data is not None and call.data.startswith("edit:deadline:"),
+        pass_bot=True,
+    )
+
+    bot.register_callback_query_handler(
+        callback_edit_timezone,
+        func=lambda call: call.data is not None and call.data.startswith("edit:timezone"),
         pass_bot=True,
     )
 
@@ -150,6 +163,13 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_message_handler(
         receive_edit_deadline,
         state=EditTaskStates.deadline,
+        content_types=["text"],
+        func=lambda message: not message.text.startswith("/"),
+        pass_bot=True,
+    )
+    bot.register_message_handler(
+        receive_edit_timezone,
+        state=EditSettingStates.timezone,
         content_types=["text"],
         func=lambda message: not message.text.startswith("/"),
         pass_bot=True,

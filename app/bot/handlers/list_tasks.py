@@ -87,7 +87,7 @@ async def command_tasks(
         logger.exception("Task list retrieval failed.")
         await bot.send_message(
             message.chat.id,
-            "I couldn't retrieve your tasks. Please try again later."
+            "Couldn't retrieve your tasks. Please try again later."
         )
         return
 
@@ -188,7 +188,6 @@ async def callback_navigate_page(
     except Exception:
             logger.exception("Task lisk retrieve successfully, but failed to send reply message.")
 
-    
 
 async def command_pending(message: Message, bot: AsyncTeleBot) -> None:
     await command_tasks(message, bot, status="pending")

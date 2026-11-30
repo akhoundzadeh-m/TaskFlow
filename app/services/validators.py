@@ -1,6 +1,7 @@
 from app.config import VALID_PRIORITIES, VALID_STATUS
 
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 class TaskValidationError(ValueError):
     pass
@@ -70,3 +71,15 @@ def validate_status(status: str) -> str:
         raise TaskValidationError("Status must be \"pending\" or \"completed\"")
 
     return status
+
+
+def validate_timezone(timezone: str) -> str:
+    if not isinstance(timezone, str):
+        raise ZoneInfoNotFoundError("Timezone must be a string.")
+
+    try:
+        timezone = ZoneInfo(timezone.strip())
+        return timezone.key
+
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ZoneInfoNotFoundError("Invalid timezone.")

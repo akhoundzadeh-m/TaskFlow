@@ -11,3 +11,6 @@ class EditTaskStates(StatesGroup):
     description = State()
     priority = State()
     deadline = State()
+
+class EditSettingStates(StatesGroup):
+    timezone = State()

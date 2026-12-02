@@ -5,7 +5,7 @@ from app.bot.states import AddTaskStates
 from app.services.user_service import get_timezone
 from app.services.task_service import create_task
 from app.services.validators import (
-    TaskValidationError, validate_title, validate_description, validate_priority, validate_due_at
+    TaskValidationError, validate_title, validate_description, validate_priority, validate_datetime
 )
 
 from telebot.types import (
@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import asyncio
 
-def parse_deadline(text: str, timezone_name: str = "UTC") -> datetime:
+def parse_datetime(text: str, timezone_name: str = "UTC") -> datetime:
     try:
         local_time = datetime.strptime(
             text.strip(),
@@ -35,7 +35,7 @@ def parse_deadline(text: str, timezone_name: str = "UTC") -> datetime:
         tzinfo=ZoneInfo(timezone_name)
     )
 
-    return validate_due_at(aware_time)
+    return validate_datetime(aware_time)
 
 
 async def command_add(message: Message, bot: AsyncTeleBot) -> None:
@@ -238,7 +238,7 @@ async def receive_deadline(message: Message, bot: AsyncTeleBot, state: StateCont
                 )
                 return
 
-            deadline = parse_deadline(deadline, timezone_name=timezone)
+            deadline = parse_datetime(deadline, timezone_name=timezone)
 
         async with state.data() as data:
             title=data.get("title")

@@ -5,9 +5,9 @@ from app.bot.states import EditTaskStates
 from app.services.user_service import get_timezone
 from app.services.task_service import edit_task
 from app.services.validators import (
-    TaskValidationError, validate_title, validate_description, validate_priority, validate_due_at
+    TaskValidationError, validate_title, validate_description, validate_priority, validate_datetime
 )
-from app.bot.handlers.add_task import parse_deadline
+from app.bot.handlers.add_task import parse_datetime
 from app.bot.handlers.view_task import build_task_view
 
 from telebot.types import (
@@ -556,7 +556,7 @@ async def callback_edit_deadline(
             logger.exception("Couldn't retrieve timezone for user %s during deadline input.", call.from_user.id)
             await bot.send_message(
                 call.message.chat.id,
-                "task editing failed. Please try again later.",
+                "Task editing failed. Please try again later.",
             )
             return
 
@@ -611,7 +611,7 @@ async def receive_edit_deadline(
                 )
                 return
             
-            deadline = parse_deadline(deadline, timezone_name=timezone)
+            deadline = parse_datetime(deadline, timezone_name=timezone)
 
     except TaskValidationError as error:
         await bot.send_message(message.chat.id, str(error))

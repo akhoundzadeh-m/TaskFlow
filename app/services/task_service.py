@@ -5,7 +5,7 @@ from app.db.repositories.user_repository import UserRepository
 from app.db.repositories.task_repository import TaskRepository, _Unset, UNSET
 
 from app.services.validators import (
-    TaskValidationError, validate_title, validate_description, validate_priority, validate_due_at, validate_status
+    TaskValidationError, validate_title, validate_description, validate_priority, validate_datetime, validate_status
 )
 
 from datetime import datetime, timezone
@@ -30,7 +30,7 @@ def create_task(
                 description = validate_description(description)
             priority = validate_priority(priority)
             if due_at is not None:
-                due_at = validate_due_at(due_at)
+                due_at = validate_datetime(due_at)
 
             task_repo = TaskRepository(session)
             task = task_repo.create(
@@ -188,7 +188,7 @@ def edit_task(
                 priority = validate_priority(priority)
 
             if due_at is not UNSET and due_at is not None:
-                due_at = validate_due_at(due_at)
+                due_at = validate_datetime(due_at)
 
             task = task_repo.update(
                 user_id=user.id,

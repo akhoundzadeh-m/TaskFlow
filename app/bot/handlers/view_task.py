@@ -1,15 +1,20 @@
 from app.config import logger
 
+from app.bot.states import SetReminderStates, EditReminderStates
+
 from app.services.user_service import get_timezone
 from app.services.task_service import get_task, complete_task, delete_task
-from app.services.validators import TaskValidationError
+from app.services.reminder_service import create_reminder, get_reminder, edit_reminder, delete_reminder
+from app.services.validators import TaskValidationError, ReminderValidationError
 from app.bot.handlers.list_tasks import command_tasks
+from app.bot.handlers.add_task import parse_datetime
 
 from telebot.types import (
-    Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+    Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardRemove
 )
 
 from telebot.async_telebot import AsyncTeleBot
+from telebot.states.asyncio.context import StateContext
 
 from zoneinfo import ZoneInfo
 
@@ -56,7 +61,7 @@ def build_task_view(
     keyboard_buttons.append(
         InlineKeyboardButton(
             text="⏰ Reminder",
-            callback_data=f"task:reminder:{task.get('id')}"
+            callback_data=f"task:reminder:{task.get('id')}:{task_filter}:{cur_page}"
         )
     )
     keyboard_buttons.append(
@@ -75,6 +80,37 @@ def build_task_view(
     markup.add(*keyboard_buttons)
 
     return msg, markup
+
+
+def build_reminder_page(
+        reminder: dict[str, object] | None,
+        task_id: int,
+        cur_page: int = 0,
+        task_filter: str = "all",
+        timezone: str = "UTC"
+) -> tuple[str, InlineKeyboardMarkup]:
+    if reminder is None:
+        markup = InlineKeyboardMarkup(row_width=2)
+        markup.add(
+            InlineKeyboardButton(text="Set reminder", callback_data=f"reminder:create:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="⬅️ Back", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}"),
+        )
+
+        msg = "This task has no reminder."
+
+        return msg, markup
+
+    else:
+        markup = InlineKeyboardMarkup(row_width=2)
+        markup.add(
+            InlineKeyboardButton(text="✏️ Edit", callback_data=f"reminder:edit:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="🗑️ Delete", callback_data=f"reminder:delete:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="⬅️ Back", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}"),
+        )
+
+        msg = f"Reminder: {reminder['scheduled_at'].astimezone(ZoneInfo(timezone)):%Y-%m-%d %H:%M} {timezone}"
+
+        return msg, markup
 
 
 async def callback_view_task(
@@ -295,7 +331,7 @@ async def callback_delete_task(
     try:
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(
-            InlineKeyboardButton(text="Yes", callback_data=f"delete:confirm:{task_id}"),
+            InlineKeyboardButton(text="Yes", callback_data=f"delete:task:confirm:{task_id}"),
             InlineKeyboardButton(text="No", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}")
         )
 
@@ -314,7 +350,7 @@ async def callback_delete_task(
         )
         return
 
-async def callback_delete_confirm(
+async def callback_delete_task_confirm(
         call: CallbackQuery,
         bot: AsyncTeleBot
 ) -> None:
@@ -326,10 +362,10 @@ async def callback_delete_confirm(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 3 or parts[:2] != ["delete", "confirm"]:
+        if len(parts) != 4 or parts[:3] != ["delete", "task", "confirm"]:
             raise ValueError("Invalid callback format.")
 
-        task_id = int(parts[2])
+        task_id = int(parts[3])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
 
@@ -381,3 +417,548 @@ async def callback_delete_confirm(
     )
 
     
+async def callback_reminder_task(
+        call: CallbackQuery,
+        bot: AsyncTeleBot
+) -> None:
+    await bot.answer_callback_query(call.id)
+    
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) not in (4, 5) or parts[:2] != ["task", "reminder"]:
+            raise ValueError("Invalid callback format.")
+
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This task button is invalid."
+        )
+        return
+
+    try:
+        reminder = await asyncio.to_thread(
+            get_reminder,
+            telegram_id=call.from_user.id,
+            task_id=task_id,
+        )
+
+    except Exception:
+        logger.exception("Couldn't retrieve reminder for task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't retrieve the reminder. Please try again later."
+        )
+        return
+
+    try:
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            telegram_id=call.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't retrieve the user's timezone to display reminder for task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't load your timezone to display the reminder. Please try again later.",
+        )
+        return
+
+    try:
+        msg, markup = build_reminder_page(
+            reminder,
+            task_id=task_id,
+            cur_page=cur_page,
+            task_filter=task_filter,
+            timezone=timezone
+        )
+
+        await bot.edit_message_text(
+            text=msg,
+            chat_id=call.message.chat.id,
+            message_id=call.message.id,
+            reply_markup=markup
+        )
+
+    except Exception:
+        logger.exception("Reminder for task %s retrieved successfully, but displaying it failed.", task_id)
+
+
+async def callback_set_reminder(
+        call: CallbackQuery,
+        bot: AsyncTeleBot,
+) -> None:
+    await bot.answer_callback_query(call.id)
+    
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) not in (4, 5) or parts[:2] != ["reminder", "create"]:
+            raise ValueError("Invalid callback format.")
+        
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This button is invalid."
+        )
+        return
+
+    try:
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            call.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't retrieve timezone for user %s during reminder input.", call.from_user.id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Setting reminder failed. Please try again later.",
+        )
+        return
+
+    try:
+        await bot.set_state(
+            user_id=call.from_user.id,
+            state=SetReminderStates.scheduled_at,
+            chat_id=call.message.chat.id
+        )
+
+        await bot.add_data(
+            user_id=call.from_user.id,
+            chat_id=call.message.chat.id,
+            task_id=task_id,
+            task_filter=task_filter,
+            page=cur_page,
+            reminder_timezone=timezone
+        )
+
+        await bot.edit_message_text(
+            text=f"Enter reminder as YYYY-MM-DD HH:MM.\ntimezone: {timezone}\n"
+            "Example: 2026-12-01 18:30\n\nUse /cancel to stop.",
+            chat_id=call.message.chat.id,
+            message_id=call.message.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't start setting reminder for task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't start setting the reminder. Please try again or use /cancel."
+        )
+        return
+
+
+async def receive_reminder(
+        message: Message,
+        bot: AsyncTeleBot,
+        state: StateContext
+) -> None:
+    if message.from_user is None:
+        await bot.send_message(
+            message.chat.id,
+            "I couldn't identify your account. Please try in a private chat."
+        )
+        return
+
+    try:
+        scheduled_at = message.text
+
+        async with state.data() as data:
+            timezone = data["reminder_timezone"]
+
+    except Exception:
+        logger.exception("Couldn't read the reminder prompt timezone for user %s.", message.from_user.id)
+        await bot.send_message(
+            message.chat.id,
+            "Couldn't restore the reminder timezone. Please try again or Use /cancel.",
+        )
+        return
+
+    try:
+        scheduled_at = parse_datetime(scheduled_at, timezone_name=timezone)
+
+        async with state.data() as data:
+            task_id = data["task_id"]
+            page = data.get("page", 0)
+            task_filter = data.get("task_filter", "all")
+
+        reminder_id = await asyncio.to_thread(
+            create_reminder,
+            telegram_id=message.from_user.id,
+            task_id=task_id,
+            scheduled_at=scheduled_at
+        )
+
+        reminder = {
+            "id": reminder_id,
+            "task_id": task_id,
+            "scheduled_at": scheduled_at,
+        }
+
+    except TaskValidationError as error:
+        await bot.send_message(message.chat.id, str(error))
+        return
+
+    except ReminderValidationError as error:
+        await bot.send_message(message.chat.id, str(error))
+        return
+
+    except Exception:
+        logger.exception("Reminder setup failed.")
+        await bot.send_message(
+            message.chat.id,
+            "Reminder setup failed. Please try again later."
+        )
+        return
+
+    try:
+        await bot.delete_state(message.from_user.id, message.chat.id)
+
+    except Exception:
+        logger.exception(
+            "Reminder %s was saved, but conversation cleanup failed.", reminder_id
+        )
+        return
+
+    try:
+        await bot.send_message(
+            message.chat.id,
+            "Reminder created successfully.",
+            reply_markup=ReplyKeyboardRemove()
+        )
+
+        msg, markup = build_reminder_page(
+            reminder,
+            task_id,
+            cur_page=page,
+            task_filter=task_filter,
+            timezone=timezone
+        )
+
+        await bot.send_message(
+            message.chat.id,
+            msg,
+            reply_markup=markup
+        )
+        
+    except Exception:
+        logger.exception(
+            "Reminder %s was saved, but confirmation delivery failed.", reminder_id
+        )
+
+
+async def callback_edit_reminder(
+        call: CallbackQuery,
+        bot: AsyncTeleBot,
+) -> None:
+    await bot.answer_callback_query(call.id)
+    
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) not in (4, 5) or parts[:2] != ["reminder", "edit"]:
+            raise ValueError("Invalid callback format.")
+        
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This button is invalid."
+        )
+        return
+    
+    try:
+        timezone = await asyncio.to_thread(
+            get_timezone,
+            call.from_user.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't retrieve timezone for user %s during reminder editing.", call.from_user.id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Editing reminder failed. Please try again later.",
+        )
+        return
+
+    try:
+        await bot.set_state(
+            user_id=call.from_user.id,
+            state=EditReminderStates.scheduled_at,
+            chat_id=call.message.chat.id
+        )
+
+        await bot.add_data(
+            user_id=call.from_user.id,
+            chat_id=call.message.chat.id,
+            task_id=task_id,
+            task_filter=task_filter,
+            page=cur_page,
+            reminder_timezone=timezone
+        )
+
+        await bot.edit_message_text(
+            text=f"Enter new reminder as YYYY-MM-DD HH:MM.\ntimezone: {timezone}\n"
+            "Example: 2026-12-01 18:30\n\nUse /cancel to stop.",
+            chat_id=call.message.chat.id,
+            message_id=call.message.id
+        )
+
+    except Exception:
+        logger.exception("Couldn't start editing reminder for task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't start editing the reminder. Please try again or use /cancel."
+        )
+        return
+
+async def receive_edit_reminder(
+        message: Message,
+        bot: AsyncTeleBot,
+        state: StateContext
+) -> None:
+    if message.from_user is None:
+        await bot.send_message(
+            message.chat.id,
+            "I couldn't identify your account. Please try in a private chat."
+        )
+        return
+
+    try:
+        scheduled_at = message.text
+
+        async with state.data() as data:
+            timezone = data["reminder_timezone"]
+
+    except Exception:
+        logger.exception("Couldn't read the reminder prompt timezone for user %s.", message.from_user.id)
+        await bot.send_message(
+            message.chat.id,
+            "Couldn't restore the reminder timezone. Please try again or Use /cancel.",
+        )
+        return
+
+    try:
+        scheduled_at = parse_datetime(scheduled_at, timezone_name=timezone)
+
+        async with state.data() as data:
+            task_id = data["task_id"]
+            page = data.get("page", 0)
+            task_filter = data.get("task_filter", "all")
+
+        reminder = await asyncio.to_thread(
+            edit_reminder,
+            telegram_id=message.from_user.id,
+            task_id=task_id,
+            scheduled_at=scheduled_at
+        )
+
+    except TaskValidationError as error:
+        await bot.send_message(message.chat.id, str(error))
+        return
+
+    except ReminderValidationError:
+        await bot.delete_state(message.from_user.id, message.chat.id)
+        await bot.send_message(message.chat.id, "This reminder no longer available.")
+        return
+
+    except Exception:
+        logger.exception("Couldn't save the edited reminder.")
+        await bot.send_message(
+            message.chat.id,
+            "Couldn't save the edited reminder. Please try again or use /cancel."
+        )
+        return
+
+    try:
+        await bot.delete_state(message.from_user.id, message.chat.id)
+
+    except Exception:
+        logger.exception(
+            "Reminder %s was edited, but conversation cleanup failed.", reminder["id"]
+        )
+        return
+
+    try:
+        msg, markup = build_reminder_page(
+            reminder,
+            task_id=task_id,
+            cur_page=page,
+            task_filter=task_filter,
+            timezone=timezone
+        )
+
+        await bot.send_message(
+            message.chat.id,
+            msg,
+            reply_markup=markup
+        )
+    except Exception:
+        logger.exception(
+            "Reminder %s was edited, but confirmation delivery failed.", reminder["id"]
+        )
+
+
+async def callback_delete_reminder(
+        call: CallbackQuery,
+        bot: AsyncTeleBot,
+) -> None:
+    await bot.answer_callback_query(call.id)
+        
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) not in (4, 5) or parts[:2] != ["reminder", "delete"]:
+            raise ValueError("Invalid callback format.")
+
+        task_id = int(parts[2])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+        task_filter = parts[3] if len(parts) == 5 else "all"
+        if task_filter not in ("all", "pending", "completed"):
+            raise ValueError("Invalid task filter.")
+
+        cur_page = int(parts[-1])
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This button is invalid."
+        )
+        return
+
+    try:
+        markup = InlineKeyboardMarkup(row_width=2)
+        markup.add(
+            InlineKeyboardButton(text="Yes", callback_data=f"delete:reminder:confirm:{task_id}"),
+            InlineKeyboardButton(text="No", callback_data=f"task:reminder:{task_id}:{task_filter}:{cur_page}")
+        )
+
+        await bot.edit_message_text(
+            text="Are you sure you want to delete this reminder?",
+            chat_id=call.message.chat.id,
+            message_id=call.message.id,
+            reply_markup=markup
+        )
+
+    except Exception:
+        logger.exception("Couldn't display the deletion confirmation for reminder of task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't display the deletion confirmation. Please try again later."
+        )
+        return
+
+
+async def callback_delete_reminder_confirm(
+        call: CallbackQuery,
+        bot: AsyncTeleBot
+) -> None:
+    await bot.answer_callback_query(call.id)
+            
+    if not isinstance(call.message, Message):
+        return
+
+    try:
+        parts = (call.data or "").split(":")
+
+        if len(parts) != 4 or parts[:3] != ["delete", "reminder", "confirm"]:
+            raise ValueError("Invalid callback format.")
+
+        task_id = int(parts[3])
+        if task_id <= 0:
+            raise ValueError("Invalid task ID.")
+
+    except ValueError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This button is invalid."
+        )
+        return
+
+    try:
+        await asyncio.to_thread(
+            delete_reminder,
+            telegram_id=call.from_user.id,
+            task_id=task_id
+        )
+
+    except ReminderValidationError:
+        await bot.send_message(
+            call.message.chat.id,
+            "This reminder is no longer available."
+        )
+        return
+
+    except Exception:
+        logger.exception("Couldn't delete reminder for task %s.", task_id)
+        await bot.send_message(
+            call.message.chat.id,
+            "Couldn't delete the reminder. Please try again later."
+        )
+        return
+
+    try:
+        await bot.edit_message_text(
+            text="Reminder deleted successfully.",
+            chat_id=call.message.chat.id,
+            message_id=call.message.id
+        )
+
+    except Exception:
+        logger.exception(
+            "Deletion request for reminder of task %s finished, but removing its view message failed.",
+            task_id,
+        )

@@ -1,6 +1,8 @@
 from app.config import API_TOKEN
 
-from app.bot.states import AddTaskStates, EditTaskStates, EditSettingStates
+from app.bot.states import (
+    AddTaskStates, EditTaskStates, EditSettingStates, SetReminderStates, EditReminderStates
+)
 
 from app.bot.handlers.general import command_start, command_help, command_cancel
 from app.bot.handlers.settings import command_settings, callback_edit_timezone, receive_edit_timezone
@@ -12,7 +14,9 @@ from app.bot.handlers.list_tasks import (
     command_tasks, command_pending, command_completed, callback_navigate_page
 )
 from app.bot.handlers.view_task import (
-    callback_view_task, callback_complete_task, callback_delete_task, callback_delete_confirm
+    callback_view_task, callback_complete_task, callback_delete_task, callback_delete_task_confirm,
+    callback_reminder_task, callback_set_reminder, receive_reminder, callback_edit_reminder, receive_edit_reminder,
+    callback_delete_reminder, callback_delete_reminder_confirm
 )
 from app.bot.handlers.edit_task import (
     callback_edit_task, callback_edit_title, receive_edit_title, callback_edit_description,
@@ -67,8 +71,8 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         pass_bot=True
     )
     bot.register_callback_query_handler(
-        callback_delete_confirm,
-        func=lambda call: call.data is not None and call.data.startswith("delete:confirm:"),
+        callback_delete_task_confirm,
+        func=lambda call: call.data is not None and call.data.startswith("delete:task:confirm:"),
         pass_bot=True
     )
     bot.register_callback_query_handler(
@@ -102,6 +106,33 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda call: call.data is not None and call.data.startswith("edit:timezone"),
         pass_bot=True,
     )
+
+    bot.register_callback_query_handler(
+        callback_reminder_task,
+        func=lambda call: call.data is not None and call.data.startswith("task:reminder"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_set_reminder,
+        func=lambda call: call.data is not None and call.data.startswith("reminder:create"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_edit_reminder,
+        func=lambda call: call.data is not None and call.data.startswith("reminder:edit"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_delete_reminder,
+        func=lambda call: call.data is not None and call.data.startswith("reminder:delete"),
+        pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_delete_reminder_confirm,
+        func=lambda call: call.data is not None and call.data.startswith("delete:reminder:confirm"),
+        pass_bot=True,
+    )
+    
 
     # Messages
     bot.register_message_handler(
@@ -174,6 +205,20 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         func=lambda message: not message.text.startswith("/"),
         pass_bot=True,
     )
+    bot.register_message_handler(
+            receive_reminder,
+            state=SetReminderStates.scheduled_at,
+            content_types=["text"],
+            func=lambda message: not message.text.startswith("/"),
+            pass_bot=True,
+        )
+    bot.register_message_handler(
+            receive_edit_reminder,
+            state=EditReminderStates.scheduled_at,
+            content_types=["text"],
+            func=lambda message: not message.text.startswith("/"),
+            pass_bot=True,
+        )
     
 
 def initialize_bot() -> AsyncTeleBot:

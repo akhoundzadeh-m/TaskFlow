@@ -6,6 +6,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 class TaskValidationError(ValueError):
     pass
 
+class ReminderValidationError(ValueError):
+    pass
+
 
 def validate_title(title: str) -> str:
     if not isinstance(title, str):
@@ -46,19 +49,19 @@ def validate_priority(priority: str) -> str:
     return priority
 
 
-def validate_due_at(due_at: datetime) -> datetime:
-    if not isinstance(due_at, datetime):
-        raise TaskValidationError("Deadline must be a datetime.")
+def validate_datetime(date: datetime) -> datetime:
+    if not isinstance(date, datetime):
+        raise TaskValidationError("date must be a datetime.")
 
-    if due_at.tzinfo is None or due_at.utcoffset() is None:
-        raise TaskValidationError("Deadline must include timezone information.")
+    if date.tzinfo is None or date.utcoffset() is None:
+        raise TaskValidationError("date must include timezone information.")
 
-    due_at = due_at.astimezone(timezone.utc)
+    date = date.astimezone(timezone.utc)
 
-    if due_at <= datetime.now(timezone.utc):
-        raise TaskValidationError("Deadline must be in the future.")
+    if date <= datetime.now(timezone.utc):
+        raise TaskValidationError("date must be in the future.")
 
-    return due_at
+    return date
 
 
 def validate_status(status: str) -> str:

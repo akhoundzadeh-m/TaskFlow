@@ -14,3 +14,9 @@ class EditTaskStates(StatesGroup):
 
 class EditSettingStates(StatesGroup):
     timezone = State()
+
+class SetReminderStates(StatesGroup):
+    scheduled_at = State()
+
+class EditReminderStates(StatesGroup):
+    scheduled_at = State()

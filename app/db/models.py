@@ -34,7 +34,7 @@ class User(Base):
 
     tasks: Mapped[list["Task"]] = relationship(
         back_populates="user",
-        cascade="all, delete"
+        cascade="all, delete",
     )
 
 class Task(Base):
@@ -74,4 +74,31 @@ class Task(Base):
 
     user: Mapped["User"] = relationship(
         back_populates="tasks"
+    )
+
+    reminder: Mapped["Reminder"] = relationship(
+        back_populates="task",
+        cascade="all, delete"
+    )
+
+
+class Reminder(Base):
+    __tablename__ = "reminders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id"), unique=True, index=True
+    )
+
+    scheduled_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    task: Mapped["Task"] = relationship(
+        back_populates="reminder"
     )

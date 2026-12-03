@@ -6,7 +6,7 @@ from app.db.repositories.user_repository import UserRepository
 from app.db.repositories.task_repository import TaskRepository, _Unset, UNSET
 
 from app.services.validators import (
-    ReminderValidationError, validate_datetime
+    TaskValidationError, ReminderValidationError, validate_datetime
 )
 
 from datetime import datetime, timezone
@@ -97,6 +97,43 @@ def get_reminder(
         logger.info("Reminder retrieval completed successfully.")
         return reminder_data
 
+
+def list_reminders(
+        telegram_id: int,
+        limit: int | None = None,
+        offset: int = 0,
+) -> list[dict[str, object]]:
+    try:
+        with SessionFactory.begin() as session:
+            uesr_repo = UserRepository(session)
+            user = uesr_repo.get_by_telegram_id(telegram_id)
+
+            if user is None:
+                raise TaskValidationError("User does not exist.")
+
+            user_id = user.id
+
+            reminder_repo = ReminderRepository(session)
+            reminders = reminder_repo.list_for_user(
+                user_id=user_id,
+                now=datetime.now(timezone.utc),
+                limit=limit,
+                offset=offset,
+            )
+
+            for reminder in reminders:
+                scheduled_at = reminder["scheduled_at"]
+                if scheduled_at.tzinfo is None:
+                    scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
+                reminder["scheduled_at"] = scheduled_at
+
+    except Exception:
+        logger.exception("Reminders list retrieval failed.")
+        raise
+
+    else:
+        logger.info("Reminders list retrieval completed successfully.")
+        return reminders
 
 def edit_reminder(
         telegram_id: int,

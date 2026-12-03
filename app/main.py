@@ -11,7 +11,7 @@ from app.bot.handlers.add_task import (
     command_add, receive_title, receive_description, receive_priority, receive_deadline
 )
 from app.bot.handlers.list_tasks import (
-    command_tasks, command_pending, command_completed, callback_navigate_page
+    command_tasks, command_pending, command_completed, callback_navigate_task_page
 )
 from app.bot.handlers.view_task import (
     callback_view_task, callback_complete_task, callback_delete_task, callback_delete_task_confirm,
@@ -23,8 +23,9 @@ from app.bot.handlers.edit_task import (
     receive_edit_description, callback_edit_priority, receive_edit_priority, callback_edit_deadline, receive_edit_deadline
 )
 from app.bot.handlers.today import command_today
+from app.bot.handlers.reminders import command_reminders, callback_navigate_reminder_page
 
-from app.bot.reminders import send_due_reminders
+from app.bot.reminder_delivery import send_due_reminders
 
 from app.db.database import initialize_database
 
@@ -50,12 +51,14 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_message_handler(command_completed, commands=["completed"], pass_bot=True)
     bot.register_message_handler(command_today, commands=["today"], pass_bot=True)
 
+    bot.register_message_handler(command_reminders, commands=["reminders"], pass_bot=True)
+
     bot.register_message_handler(command_settings, commands=["settings"], pass_bot=True)
     bot.register_message_handler(command_timezone, commands=["timezone"], pass_bot=True)
 
     # Callbacks
     bot.register_callback_query_handler(
-        callback_navigate_page,
+        callback_navigate_task_page,
         func=lambda call: call.data is not None and call.data.startswith("task:page:"),
         pass_bot=True
     )
@@ -136,6 +139,11 @@ def register_handlers(bot: AsyncTeleBot) -> None:
         callback_delete_reminder_confirm,
         func=lambda call: call.data is not None and call.data.startswith("delete:reminder:confirm"),
         pass_bot=True,
+    )
+    bot.register_callback_query_handler(
+        callback_navigate_reminder_page,
+        func=lambda call: call.data is not None and call.data.startswith("reminder:page:"),
+        pass_bot=True
     )
     
 

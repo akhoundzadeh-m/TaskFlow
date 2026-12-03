@@ -89,11 +89,16 @@ def build_reminder_page(
         task_filter: str = "all",
         timezone: str = "UTC"
 ) -> tuple[str, InlineKeyboardMarkup]:
+    back_callback = (
+        f"reminder:page:{cur_page}"
+        if task_filter == "reminders"
+        else f"task:view:{task_id}:{task_filter}:{cur_page}"
+    )
     if reminder is None:
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(
             InlineKeyboardButton(text="Set reminder", callback_data=f"reminder:create:{task_id}:{task_filter}:{cur_page}"),
-            InlineKeyboardButton(text="⬅️ Back", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="⬅️ Back", callback_data=back_callback),
         )
 
         msg = "This task has no reminder."
@@ -105,7 +110,7 @@ def build_reminder_page(
         markup.add(
             InlineKeyboardButton(text="✏️ Edit", callback_data=f"reminder:edit:{task_id}:{task_filter}:{cur_page}"),
             InlineKeyboardButton(text="🗑️ Delete", callback_data=f"reminder:delete:{task_id}:{task_filter}:{cur_page}"),
-            InlineKeyboardButton(text="⬅️ Back", callback_data=f"task:view:{task_id}:{task_filter}:{cur_page}"),
+            InlineKeyboardButton(text="⬅️ Back", callback_data=back_callback),
         )
 
         msg = f"Reminder: {reminder['scheduled_at'].astimezone(ZoneInfo(timezone)):%Y-%m-%d %H:%M} {timezone}"
@@ -437,7 +442,7 @@ async def callback_reminder_task(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed", "today"):
+        if task_filter not in ("all", "pending", "completed", "today", "reminders"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -520,7 +525,7 @@ async def callback_set_reminder(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed", "today"):
+        if task_filter not in ("all", "pending", "completed", "today", "reminders"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -699,7 +704,7 @@ async def callback_edit_reminder(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed", "today"):
+        if task_filter not in ("all", "pending", "completed", "today", "reminders"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -865,7 +870,7 @@ async def callback_delete_reminder(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed", "today"):
+        if task_filter not in ("all", "pending", "completed", "today", "reminders"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -882,7 +887,7 @@ async def callback_delete_reminder(
     try:
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(
-            InlineKeyboardButton(text="Yes", callback_data=f"delete:reminder:confirm:{task_id}"),
+            InlineKeyboardButton(text="Yes", callback_data=f"delete:reminder:confirm:{task_id}:{task_filter}:{cur_page}"),
             InlineKeyboardButton(text="No", callback_data=f"task:reminder:{task_id}:{task_filter}:{cur_page}")
         )
 
@@ -914,12 +919,19 @@ async def callback_delete_reminder_confirm(
     try:
         parts = (call.data or "").split(":")
 
-        if len(parts) != 4 or parts[:3] != ["delete", "reminder", "confirm"]:
+        if len(parts) not in (4, 6) or parts[:3] != ["delete", "reminder", "confirm"]:
             raise ValueError("Invalid callback format.")
 
         task_id = int(parts[3])
         if task_id <= 0:
             raise ValueError("Invalid task ID.")
+
+        task_filter = parts[4] if len(parts) == 6 else "all"
+        if task_filter not in ("all", "pending", "completed", "today", "reminders"):
+            raise ValueError("Invalid task filter.")
+        cur_page = int(parts[5]) if len(parts) == 6 else 0
+        if cur_page < 0:
+            raise ValueError("Invalid page.")
 
     except ValueError:
         await bot.send_message(
@@ -951,8 +963,16 @@ async def callback_delete_reminder_confirm(
         return
 
     try:
+        markup = None
+        if task_filter == "reminders":
+            markup = InlineKeyboardMarkup()
+            markup.add(InlineKeyboardButton(
+                text="Back to reminders",
+                callback_data=f"reminder:page:{cur_page}",
+            ))
         await bot.edit_message_text(
             text="Reminder deleted successfully.",
+            reply_markup=markup,
             chat_id=call.message.chat.id,
             message_id=call.message.id
         )

@@ -74,4 +74,4 @@ async def command_today(
         )
 
     except Exception:
-        logger.exception("Today tasks lisk retrieve successfully, but failed to send reply message.")
+        logger.exception("Today tasks list retrieve successfully, but failed to send reply message.")

@@ -55,7 +55,7 @@ def create_task(
 def list_tasks(
         telegram_id: int,
         status: str | None = None,
-        limit: int = None,
+        limit: int | None = None,
         offset: int = 0
 ) -> list[dict[str, object]]:
     try:

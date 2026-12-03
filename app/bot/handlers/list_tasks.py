@@ -139,10 +139,10 @@ async def command_tasks(
         )
 
     except Exception:
-        logger.exception("Task lisk retrieve successfully, but failed to send reply message.")
+        logger.exception("Task list retrieve successfully, but failed to send reply message.")
 
 
-async def callback_navigate_page(
+async def callback_navigate_task_page(
         call: CallbackQuery,
         bot: AsyncTeleBot
 ) -> None:
@@ -236,7 +236,7 @@ async def callback_navigate_page(
         )
 
     except Exception:
-            logger.exception("Task lisk retrieve successfully, but failed to send reply message.")
+            logger.exception("Task list retrieve successfully, but failed to send reply message.")
 
 
 async def command_pending(message: Message, bot: AsyncTeleBot) -> None:

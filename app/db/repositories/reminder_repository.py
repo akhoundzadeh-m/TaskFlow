@@ -33,6 +33,33 @@ class ReminderRepository:
         return self.session.scalar(statement)
 
 
+    def list_for_user(
+            self,
+            user_id: int,
+            now: datetime,
+            limit: int | None = None,
+            offset: int = 0,
+    ) -> list[dict[str, object]]:
+        statement = (
+            select(
+                Reminder.id, Reminder.task_id, Reminder.scheduled_at, Task.title
+            )
+            .join(Task, Reminder.task_id == Task.id)
+            .where(
+                Task.user_id == user_id,
+                Reminder.scheduled_at > now,
+                Reminder.sent_at.is_(None),
+                Task.status == "pending",
+            )
+            .order_by(Reminder.scheduled_at.asc(), Reminder.id.asc())
+            .offset(offset)
+            .limit(limit)
+        )
+
+        rows = self.session.execute(statement).mappings()
+        return [dict(row) for row in rows]
+
+
     def create(
             self,
             task_id: int,

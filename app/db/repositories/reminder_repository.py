@@ -3,6 +3,8 @@ from app.db.models import Reminder
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.models import User, Task
+
 from datetime import datetime
 
 from app.db.repositories.task_repository import _Unset, UNSET
@@ -10,6 +12,15 @@ from app.db.repositories.task_repository import _Unset, UNSET
 class ReminderRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def mark_sent(self, reminder_id: int, sent_at: datetime) -> bool:
+        reminder = self.session.get(Reminder, reminder_id)
+        if reminder is None:
+            return False
+
+        reminder.sent_at = sent_at
+        self.session.flush()
+        return True
 
 
     def get_by_task_id(
@@ -72,3 +83,28 @@ class ReminderRepository:
         self.session.delete(reminder)
         self.session.flush()
         return True
+
+
+    def list_due(
+            self,
+            now: datetime,
+            limit: int = 100,
+    ) -> list[dict[str, object]]:
+        statement = select(
+            Reminder.id, Reminder.task_id, Task.title, User.telegram_id
+        ).join(
+            Task, Reminder.task_id == Task.id
+        ).join(
+            User, Task.user_id == User.id
+        ).where(
+            Reminder.scheduled_at <= now,
+            Reminder.sent_at.is_(None),
+            Task.status == "pending",
+        ).order_by(
+            Reminder.scheduled_at.asc()
+        ).limit(
+            limit
+        )
+
+        rows = self.session.execute(statement).mappings()
+        return [dict(row) for row in rows]

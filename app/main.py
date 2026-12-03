@@ -23,6 +23,8 @@ from app.bot.handlers.edit_task import (
     receive_edit_description, callback_edit_priority, receive_edit_priority, callback_edit_deadline, receive_edit_deadline
 )
 
+from app.bot.reminders import send_due_reminders
+
 from app.db.database import initialize_database
 
 from telebot.async_telebot import AsyncTeleBot
@@ -31,6 +33,7 @@ from telebot.asyncio_filters import StateFilter
 from telebot.asyncio_storage import StateMemoryStorage
 
 import asyncio
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 
 def register_handlers(bot: AsyncTeleBot) -> None:
@@ -229,8 +232,28 @@ def initialize_bot() -> AsyncTeleBot:
 
     return bot
 
-if __name__ == "__main__":
+
+async def main() -> None:
     initialize_database()
     bot = initialize_bot()
 
-    asyncio.run(bot.polling())
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(
+        send_due_reminders,
+        trigger="interval",
+        seconds=30,
+        kwargs={"bot": bot},
+        id="deliver_reminders",
+        max_instances=1,
+        coalesce=True
+    )
+    scheduler.start()
+
+    try:
+        await bot.polling()
+    finally:
+        scheduler.shutdown(wait=False)
+        await bot.close_session()
+
+if __name__ == "__main__":
+    asyncio.run(main())

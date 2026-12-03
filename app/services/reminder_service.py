@@ -102,7 +102,6 @@ def edit_reminder(
         telegram_id: int,
         task_id: int,
         scheduled_at: datetime | _Unset = UNSET,
-        sent_at: datetime | None | _Unset = UNSET,
 ) -> dict[str, object]:
     try:
         with SessionFactory.begin() as session:
@@ -128,22 +127,15 @@ def edit_reminder(
             if scheduled_at is not UNSET:
                 scheduled_at = validate_datetime(scheduled_at)
 
-            if sent_at is not UNSET and sent_at is not None:
-                sent_at = validate_datetime(sent_at)
-
             reminder = reminder_repo.update(
                 task_id=task_id,
                 scheduled_at=scheduled_at,
-                sent_at=sent_at,
+                sent_at=None if scheduled_at is not UNSET else UNSET,
             )
 
             scheduled_at = reminder.scheduled_at
             if scheduled_at is not None:
                 scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
-
-            sent_at = reminder.sent_at
-            if sent_at is not None:
-                sent_at = sent_at.replace(tzinfo=timezone.utc)
 
             reminder_data = {
                 "id": reminder.id,
@@ -192,3 +184,30 @@ def delete_reminder(
         else:
             logger.info("Reminder not found for the current task.")
         return deleted
+
+
+def get_due_reminders() -> list[dict[str, object]]:
+    try:
+        with SessionFactory.begin() as session:
+            reminder_repo = ReminderRepository(session)
+            reminders = reminder_repo.list_due(datetime.now(timezone.utc))
+
+    except Exception:
+        logger.exception("Due reminder retrieval failed.")
+        raise
+
+    return reminders
+
+
+def mark_reminder_sent(reminder_id: int) -> bool:
+    try:
+        with SessionFactory.begin() as session:
+            reminder_repo = ReminderRepository(session)
+            recorded = reminder_repo.mark_sent(
+                reminder_id, datetime.now(timezone.utc)
+            )
+    except Exception:
+        logger.exception("Couldn't record delivery for reminder %s.", reminder_id)
+        raise
+
+    return recorded

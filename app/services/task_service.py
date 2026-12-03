@@ -8,7 +8,8 @@ from app.services.validators import (
     TaskValidationError, validate_title, validate_description, validate_priority, validate_datetime, validate_status
 )
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, time, timedelta
+from zoneinfo import ZoneInfo
 
 def create_task(
         telegram_id: int,
@@ -105,6 +106,70 @@ def list_tasks(
 
     else:
         logger.info("Task list retrieval completed successfully.")
+        return tasks_data
+
+
+def get_today_tasks(
+        telegram_id: int,
+        limit: int | None = None,
+        offset: int = 0
+) -> list[dict[str, object]]:
+    try:
+        with SessionFactory.begin() as session:
+            uesr_repo = UserRepository(session)
+            user = uesr_repo.get_by_telegram_id(telegram_id)
+
+            if user is None:
+                raise TaskValidationError("User does not exist.")
+
+            user_zone = ZoneInfo(user.timezone)
+            today = datetime.now(user_zone).date()
+
+            start_datetime = datetime.combine(
+                today, time.min, tzinfo=user_zone
+            )
+            end_datetime = datetime.combine(
+                today + timedelta(days=1), time.min, tzinfo=user_zone
+            )
+
+            task_repo = TaskRepository(session)
+            tasks = task_repo.list_today(
+                user_id=user.id,
+                start_utc=start_datetime.astimezone(timezone.utc),
+                end_utc=end_datetime.astimezone(timezone.utc),
+                limit=limit,
+                offset=offset,
+            )
+
+            tasks_data = []
+
+            for task in tasks:
+                due_at = task.due_at
+                if due_at is not None:
+                    due_at = due_at.replace(tzinfo=timezone.utc)
+
+                completed_at = task.completed_at
+                if completed_at is not None:
+                    completed_at = completed_at.replace(tzinfo=timezone.utc)
+                
+                task_data = {
+                    "id": task.id,
+                    "title": task.title,
+                    "description": task.description,
+                    "status": task.status,
+                    "priority": task.priority,
+                    "due_at": due_at,
+                    "completed_at": completed_at,
+                }
+
+                tasks_data.append(task_data)
+
+    except Exception:
+        logger.exception("Today tasks list retrieval failed.")
+        raise
+
+    else:
+        logger.info("Today tasks list retrieval completed successfully.")
         return tasks_data
 
 

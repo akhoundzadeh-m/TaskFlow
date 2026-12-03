@@ -70,6 +70,25 @@ class TaskRepository:
         return list(self.session.scalars(statement))
 
 
+    def list_today(
+            self,
+            user_id: int,
+            start_utc: datetime,
+            end_utc: datetime,
+            limit: int | None = None,
+            offset: int = 0
+    ) -> list[Task]:
+        statement = (
+            select(Task)
+            .where(Task.user_id == user_id, Task.status == "pending", Task.due_at >= start_utc, Task.due_at < end_utc)
+            .order_by(Task.due_at.asc(), Task.id.asc())
+            .offset(offset)
+            .limit(limit)
+        )
+
+        return list(self.session.scalars(statement))
+
+
     def update(
             self,
             user_id: int,

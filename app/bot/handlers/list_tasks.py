@@ -1,7 +1,7 @@
 from app.config import logger, TASK_PER_PAGE
 
 from app.services.user_service import get_timezone
-from app.services.task_service import list_tasks
+from app.services.task_service import list_tasks, get_today_tasks
 
 from telebot.types import (
     Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
@@ -158,7 +158,7 @@ async def callback_navigate_page(
             raise ValueError("Invalid callback format.")
 
         task_filter = parts[2] if len(parts) == 4 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         requested_page = int(parts[-1])
@@ -174,13 +174,23 @@ async def callback_navigate_page(
         return
 
     try:
-        task_list = await asyncio.to_thread(
-            list_tasks,
-            telegram_id=call.from_user.id,
-            status=None if task_filter == "all" else task_filter,
-            limit=TASK_PER_PAGE+1,
-            offset=requested_page * TASK_PER_PAGE
-        )
+        if task_filter == "today":
+            task_list = await asyncio.to_thread(
+                get_today_tasks,
+                telegram_id=call.from_user.id,
+                limit=TASK_PER_PAGE+1,
+                offset=requested_page * TASK_PER_PAGE
+            )
+
+        else:
+            task_list = await asyncio.to_thread(
+                list_tasks,
+                telegram_id=call.from_user.id,
+                status=None if task_filter == "all" else task_filter,
+                limit=TASK_PER_PAGE+1,
+                offset=requested_page * TASK_PER_PAGE
+            )
+            
     except Exception:
         logger.exception("Task list retrieval failed.")
         await bot.send_message(

@@ -39,7 +39,7 @@ async def callback_edit_task(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -99,7 +99,7 @@ async def callback_edit_title(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -237,7 +237,7 @@ async def callback_edit_description(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -379,7 +379,7 @@ async def callback_edit_priority(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -517,7 +517,7 @@ async def callback_edit_deadline(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])

@@ -133,7 +133,7 @@ async def callback_view_task(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -217,7 +217,7 @@ async def callback_complete_task(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -314,7 +314,7 @@ async def callback_delete_task(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -437,7 +437,7 @@ async def callback_reminder_task(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -520,7 +520,7 @@ async def callback_set_reminder(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -699,7 +699,7 @@ async def callback_edit_reminder(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])
@@ -865,7 +865,7 @@ async def callback_delete_reminder(
             raise ValueError("Invalid task ID.")
 
         task_filter = parts[3] if len(parts) == 5 else "all"
-        if task_filter not in ("all", "pending", "completed"):
+        if task_filter not in ("all", "pending", "completed", "today"):
             raise ValueError("Invalid task filter.")
 
         cur_page = int(parts[-1])

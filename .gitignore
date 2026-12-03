@@ -224,5 +224,11 @@ __marimo__/
 
 # Database
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 
-test.py
+# Local secrets and debug data
+.env.*
+!.env.example
+.local/

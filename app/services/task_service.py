@@ -11,6 +11,30 @@ from app.services.validators import (
 from datetime import datetime, timezone, time, timedelta
 from zoneinfo import ZoneInfo
 
+
+def get_task_stats(telegram_id: int) -> dict[str, int | float]:
+    try:
+        with SessionFactory.begin() as session:
+            user = UserRepository(session).get_by_telegram_id(telegram_id)
+            if user is None:
+                raise TaskValidationError("Use /start to register before viewing statistics.")
+
+            counts = TaskRepository(session).count_by_status(user.id)
+    except TaskValidationError:
+        raise
+    except Exception:
+        logger.exception("Task statistics retrieval failed.")
+        raise
+
+    total = sum(counts.values())
+    completed = counts.get("completed", 0)
+    return {
+        "total": total,
+        "pending": counts.get("pending", 0),
+        "completed": completed,
+        "completion_rate": completed / total * 100 if total else 0.0,
+    }
+
 def create_task(
         telegram_id: int,
         title: str,

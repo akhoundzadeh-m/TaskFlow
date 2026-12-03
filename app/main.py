@@ -23,6 +23,7 @@ from app.bot.handlers.edit_task import (
     receive_edit_description, callback_edit_priority, receive_edit_priority, callback_edit_deadline, receive_edit_deadline
 )
 from app.bot.handlers.today import command_today
+from app.bot.handlers.stats import command_stats
 from app.bot.handlers.reminders import command_reminders, callback_navigate_reminder_page
 
 from app.bot.reminder_delivery import send_due_reminders
@@ -50,6 +51,7 @@ def register_handlers(bot: AsyncTeleBot) -> None:
     bot.register_message_handler(command_pending, commands=["pending"], pass_bot=True)
     bot.register_message_handler(command_completed, commands=["completed"], pass_bot=True)
     bot.register_message_handler(command_today, commands=["today"], pass_bot=True)
+    bot.register_message_handler(command_stats, commands=["stats"], pass_bot=True)
 
     bot.register_message_handler(command_reminders, commands=["reminders"], pass_bot=True)
 

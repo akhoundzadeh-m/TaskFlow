@@ -1,6 +1,6 @@
 from app.db.models import Task
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from datetime import datetime
@@ -135,3 +135,16 @@ class TaskRepository:
         self.session.delete(task)
         self.session.flush()
         return True
+
+
+    def count_by_status(
+            self,
+            user_id: int,
+    ) -> dict[str, int]:
+        statement = (
+            select(Task.status, func.count(Task.id))
+            .where(Task.user_id == user_id)
+            .group_by(Task.status)
+        )
+
+        return dict(self.session.execute(statement).all())
